@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RabbitMQ Distributed Systems Lab - Interactive Demo</title>
+
+<style>
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+
+    body {
+        background: #0a0a0a;
+        color: #e6e6e6;
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        line-height: 1.6;
+        overflow-x: hidden;
+    }
+
+    /* Animated background gradient */
+    body::before {
+        content: '';
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: radial-gradient(ellipse at top, rgba(0, 234, 255, 0.1), transparent 50%),
+                    radial-gradient(ellipse at bottom, rgba(255, 102, 0, 0.08), transparent 50%);
+        z-index: 0;
+        pointer-events: none;
+    }
+
+    /* Floating RabbitMQ symbols */
+    .floating-rabbits {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 1;
+        overflow: hidden;
+    }
+
+    .rabbit {
+        position: absolute;
+        font-size: 2rem;
+        opacity: 0.15;
+        animation: float 15s infinite ease-in-out;
+        filter: blur(0.5px);
+    }
+
+    .rabbit:nth-child(1) { left: 10%; animation-delay: 0s; animation-duration: 20s; }
+    .rabbit:nth-child(2) { left: 20%; animation-delay: 2s; animation-duration: 18s; }
+    .rabbit:nth-child(3) { left: 30%; animation-delay: 4s; animation-duration: 22s; }
+    .rabbit:nth-child(4) { left: 40%; animation-delay: 1s; animation-duration: 19s; }
+    .rabbit:nth-child(5) { left: 50%; animation-delay: 3s; animation-duration: 21s; }
+    .rabbit:nth-child(6) { left: 60%; animation-delay: 5s; animation-duration: 17s; }
+    .rabbit:nth-child(7) { left: 70%; animation-delay: 2.5s; animation-duration: 23s; }
+    .rabbit:nth-child(8) { left: 80%; animation-delay: 4.5s; animation-duration: 16s; }
+    .rabbit:nth-child(9) { left: 90%; animation-delay: 1.5s; animation-duration: 20s; }
+    .rabbit:nth-child(10) { left: 15%; animation-delay: 6s; animation-duration: 18s; }
+
+    @keyframes float {
+        0% {
+            transform: translateY(100vh) rotate(0deg);
+            opacity: 0;
+        }
+        10% {
+            opacity: 0.15;
+        }
+        90% {
+            opacity: 0.15;
+        }
+        100% {
+            transform: translateY(-100px) rotate(360deg);
+            opacity: 0;
+        }
+    }
+
+    /* Main content */
+    .content-wrapper {
+        position: relative;
+        z-index: 2;
+    }
+
+    header {
+        padding: 100px 40px 80px;
+        text-align: center;
+        background: linear-gradient(135deg, rgba(17, 17, 17, 0.8), rgba(26, 26, 26, 0.6));
+        backdrop-filter: blur(10px);
+        border-bottom: 2px solid rgba(0, 234, 255, 0.3);
+        position: relative;
+    }
+
+    h1 {
+        font-size: 3.5rem;
+        margin-bottom: 20px;
+        background: linear-gradient(135deg, #00eaff, #ff6600);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        letter-spacing: 2px;
+        font-weight: 700;
+        animation: titleGlow 3s ease-in-out infinite;
+    }
+
+    @keyframes titleGlow {
+        0%, 100% {
+            filter: drop-shadow(0 0 20px rgba(0, 234, 255, 0.5));
+        }
+        50% {
+            filter: drop-shadow(0 0 30px rgba(255, 102, 0, 0.6));
+        }
+    }
+
+    .subtitle {
+        font-size: 1.3rem;
+        color: #00c8ff;
+        margin-top: 10px;
+        letter-spacing: 1px;
+    }
+
+    .subtitle span {
+        display: inline-block;
+        padding: 0 15px;
+        position: relative;
+    }
+
+    .subtitle span:not(:last-child)::after {
+        content: '•';
+        position: absolute;
+        right: 0;
+        color: #ff6600;
+    }
+
+    h2 {
+        color: #00eaff;
+        margin-top: 50px;
+        margin-bottom: 20px;
+        font-size: 2rem;
+        position: relative;
+        display: inline-block;
+        padding-bottom: 10px;
+    }
+
+    h2::after {
+        content: '';
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        height: 3px;
+        background: linear-gradient(90deg, #00eaff, transparent);
+    }
+
+    p, li {
+        font-size: 1.1rem;
+        color: #d0d0d0;
+    }
+
+    .section {
+        max-width: 1200px;
+        margin: 60px auto;
+        padding: 40px;
+        background: rgba(26, 26, 26, 0.5);
+        border: 1px solid rgba(0, 234, 255, 0.2);
+        border-radius: 12px;
+        backdrop-filter: blur(10px);
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .section:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 40px rgba(0, 234, 255, 0.2);
+        border-color: rgba(0, 234, 255, 0.4);
+    }
+
+    /* Interactive Demo Styles */
+    .demo-container {
+        background: rgba(13, 13, 13, 0.8);
+        border: 2px solid rgba(0, 234, 255, 0.4);
+        border-radius: 12px;
+        padding: 30px;
+        margin-top: 30px;
+    }
+
+    .controls {
+        display: flex;
+        gap: 15px;
+        flex-wrap: wrap;
+        margin-bottom: 30px;
+        justify-content: center;
+    }
+
+    .btn {
+        padding: 12px 24px;
+        border: 2px solid;
+        border-radius: 8px;
+        font-size: 1rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        background: rgba(26, 26, 26, 0.8);
+        color: #e6e6e6;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+
+    .btn-producer {
+        border-color: #00eaff;
+        color: #00eaff;
+    }
+
+    .btn-producer:hover {
+        background: #00eaff;
+        color: #0a0a0a;
+        box-shadow: 0 0 20px rgba(0, 234, 255, 0.5);
+    }
+
+    .btn-producer.active {
+        background: #00eaff;
+        color: #0a0a0a;
+    }
+
+    .btn-consumer {
+        border-color: #00ff88;
+        color: #00ff88;
+    }
+
+    .btn-consumer:hover {
+        background: #00ff88;
+        color: #0a0a0a;
+        box-shadow: 0 0 20px rgba(0, 255, 136, 0.5);
+    }
+
+    .btn-consumer.active {
+        background: #00ff88;
+        color: #0a0a0a;
+    }
+
+    .btn-crash {
+        border-color: #ff0066;
+        color: #ff0066;
+    }
+
+    .btn-crash:hover {
+        background: #ff0066;
+        color: #fff;
+        box-shadow: 0 0 20px rgba(255, 0, 102, 0.5);
+    }
+
+    .btn-reset {
+        border-color: #ff6600;
+        color: #ff6600;
+    }
+
+    .btn-reset:hover {
+        background: #ff6600;
+        color: #fff;
+        box-shadow: 0 0 20px rgba(255, 102, 0, 0.5);
+    }
+
+    /* Architecture Visualization */
+    .architecture {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 20px;
+        margin: 40px 0;
+        flex-wrap: wrap;
+    }
+
+    .component {
+        flex: 1;
+        min-width: 150px;
+        background: rgba(26, 26, 26, 0.9);
+        border: 2px solid rgba(0, 234, 255, 0.3);
+        border-radius: 12px;
+        padding: 20px;
+        text-align: center;
+        position: relative;
+    }
+
+    .component-title {
+        font-size: 0.9rem;
+        color: #999;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        margin-bottom: 10px;
+    }
+
+    .component-icon {
+        font-size: 3rem;
+        margin: 10px 0;
+    }
+
+    .component-status {
+        font-size: 0.85rem;
+        color: #666;
+        margin-top: 10px;
+    }
+
+    .status-active {
+        color: #00ff88;
+    }
+
+    .status-inactive {
+        color: #666;
+    }
+
+    .status-error {
+        color: #ff0066;
+    }
+
+    /* Message Flow Animation */
+    .flow-arrow {
+        flex: 0 0 40px;
+        text-align: center;
+        font-size: 2rem;
+        color: rgba(0, 234, 255, 0.3);
+    }
+
+    .message-particle {
+        position: absolute;
+        width: 10px;
+        height: 10px;
+        background: #00eaff;
+        border-radius: 50%;
+        box-shadow: 0 0 10px #00eaff;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    /* Queue Visualization */
+    .queue-viz {
+        background: rgba(13, 13, 13, 0.9);
+        border: 1px solid rgba(0, 234, 255, 0.3);
+        border-radius: 8px;
+        padding: 20px;
+        margin: 30px 0;
+    }
+
+    .queue-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 15px;
+    }
+
+    .queue-name {
+        font-size: 1.2rem;
+        color: #00eaff;
+        font-weight: 600;
+    }
+
+    .queue-count {
+        font-size: 1.5rem;
+        color: #ff6600;
+        font-weight: bold;
+    }
+
+    .queue-messages {
+        display: flex;
+        gap: 5px;
+        flex-wrap: wrap;
+        min-height: 60px;
+        padding: 15px;
+        background: rgba(0, 0, 0, 0.4);
+        border-radius: 8px;
+        border: 1px solid rgba(0, 234, 255, 0.2);
+    }
+
+    .queue-message {
+        width: 30px;
+        height: 30px;
+        background: linear-gradient(135deg, #00eaff, #0099cc);
+        border-radius: 4px;
+        animation: messageAppear 0.3s ease;
+        box-shadow: 0 0 10px rgba(0, 234, 255, 0.5);
+    }
+
+    @keyframes messageAppear {
+        0% {
+            transform: scale(0);
+            opacity: 0;
+        }
+        100% {
+            transform: scale(1);
+            opacity: 1;
+        }
+    }
+
+    /* Statistics */
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 20px;
+        margin: 30px 0;
+    }
+
+    .stat-card {
+        background: rgba(26, 26, 26, 0.9);
+        border: 1px solid rgba(0, 234, 255, 0.3);
+        border-radius: 8px;
+        padding: 20px;
+        text-align: center;
+    }
+
+    .stat-value {
+        font-size: 2.5rem;
+        color: #00eaff;
+        font-weight: bold;
+        display: block;
+    }
+
+    .stat-label {
+        color: #999;
+        font-size: 0.9rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        margin-top: 5px;
+    }
+
+    /* Chart */
+    .chart-container {
+        background: rgba(13, 13, 13, 0.9);
+        border: 1px solid rgba(0, 234, 255, 0.3);
+        border-radius: 8px;
+        padding: 20px;
+        margin: 30px 0;
+    }
+
+    .chart-title {
+        font-size: 1.2rem;
+        color: #00eaff;
+        margin-bottom: 15px;
+    }
+
+    canvas {
+        width: 100% !important;
+        height: 200px !important;
+    }
+
+    /* Terminal Logs */
+    .terminal {
+        background: #000;
+        border: 1px solid rgba(0, 234, 255, 0.3);
+        border-radius: 8px;
+        padding: 15px;
+        font-family: 'Courier New', monospace;
+        font-size: 0.9rem;
+        max-height: 200px;
+        overflow-y: auto;
+        margin: 20px 0;
+    }
+
+    .terminal-line {
+        color: #00ff88;
+        margin: 2px 0;
+    }
+
+    .terminal-line.producer {
+        color: #00eaff;
+    }
+
+    .terminal-line.consumer {
+        color: #00ff88;
+    }
+
+    .terminal-line.error {
+        color: #ff0066;
+    }
+
+    /* Video Container */
+    .video-container {
+        position: relative;
+        width: 100%;
+        max-width: 1000px;
+        margin: 0 auto;
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 10px 50px rgba(0, 234, 255, 0.3);
+        border: 2px solid rgba(0, 234, 255, 0.4);
+        background: #000;
+    }
+
+    .video-container iframe {
+        display: block;
+        border: none;
+    }
+
+    .video-container:hover {
+        box-shadow: 0 15px 60px rgba(0, 234, 255, 0.5);
+        border-color: rgba(0, 234, 255, 0.6);
+    }
+
+    ul {
+        list-style: none;
+        padding-left: 0;
+    }
+
+    li {
+        padding: 12px 0 12px 40px;
+        position: relative;
+    }
+
+    li::before {
+        content: '🐰';
+        position: absolute;
+        left: 0;
+        font-size: 1.3rem;
+    }
+
+    strong {
+        color: #ff6600;
+    }
+
+    footer {
+        text-align: center;
+        padding: 60px 40px;
+        color: #666;
+        font-size: 1rem;
+        background: rgba(13, 13, 13, 0.8);
+        border-top: 1px solid rgba(0, 234, 255, 0.2);
+    }
+
+    footer::before {
+        content: '⚡';
+        display: block;
+        font-size: 2rem;
+        margin-bottom: 20px;
+        animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+        0%, 100% {
+            opacity: 1;
+            transform: scale(1);
+        }
+        50% {
+            opacity: 0.6;
+            transform: scale(1.1);
+        }
+    }
+
+    @media (max-width: 768px) {
+        h1 {
+            font-size: 2.5rem;
+        }
+
+        .architecture {
+            flex-direction: column;
+        }
+
+        .flow-arrow {
+            transform: rotate(90deg);
+        }
+
+        .controls {
+            flex-direction: column;
+        }
+
+        .btn {
+            width: 100%;
+        }
+    }
+</style>
+</head>
+
+<body>
+
+<!-- Floating rabbits background -->
+<div class="floating-rabbits">
+    <div class="rabbit">🐰</div>
+    <div class="rabbit">🐇</div>
+    <div class="rabbit">🐰</div>
+    <div class="rabbit">🐇</div>
+    <div class="rabbit">🐰</div>
+    <div class="rabbit">🐇</div>
+    <div class="rabbit">🐰</div>
+    <div class="rabbit">🐇</div>
+    <div class="rabbit">🐰</div>
+    <div class="rabbit">🐇</div>
+</div>
+
+<div class="content-wrapper">
+
+<header>
+    <h1>RabbitMQ Distributed Systems Lab</h1>
+    <p class="subtitle">
+        <span>Fault-Tolerant Messaging</span>
+        <span>Crash Simulation</span>
+        <span>Load Testing</span>
+    </p>
+</header>
+
+<div class="section">
+    <h2>🎮 Interactive Demo</h2>
+    <p style="text-align: center; margin-bottom: 20px;">
+        Experience RabbitMQ message flow in real-time! Start the producer, watch messages queue up, 
+        then start the consumer to process them. Try crashing the consumer to see fault-tolerance in action.
+    </p>
+
+    <div class="demo-container">
+        <!-- Controls -->
+        <div class="controls">
+            <button class="btn btn-producer" id="toggleProducer">▶ Start Producer</button>
+            <button class="btn btn-consumer" id="toggleConsumer">▶ Start Consumer</button>
+            <button class="btn btn-crash" id="crashConsumer">💥 Crash Consumer</button>
+            <button class="btn btn-reset" id="reset">🔄 Reset</button>
+        </div>
+
+        <!-- Architecture Visualization -->
+        <div class="architecture">
+            <div class="component" id="producer">
+                <div class="component-title">Producer</div>
+                <div class="component-icon">📤</div>
+                <div class="component-status status-inactive" id="producerStatus">Inactive</div>
+            </div>
+
+            <div class="flow-arrow">→</div>
+
+            <div class="component" id="exchange">
+                <div class="component-title">Exchange</div>
+                <div class="component-icon">🔀</div>
+                <div class="component-status">logs_direct</div>
+            </div>
+
+            <div class="flow-arrow">→</div>
+
+            <div class="component" id="queue">
+                <div class="component-title">Queue</div>
+                <div class="component-icon">📦</div>
+                <div class="component-status" id="queueStatus">0 messages</div>
+            </div>
+
+            <div class="flow-arrow">→</div>
+
+            <div class="component" id="consumer">
+                <div class="component-title">Consumer</div>
+                <div class="component-icon">📥</div>
+                <div class="component-status status-inactive" id="consumerStatus">Inactive</div>
+            </div>
+        </div>
+
+        <!-- Queue Visualization -->
+        <div class="queue-viz">
+            <div class="queue-header">
+                <span class="queue-name">info_logs Queue</span>
+                <span class="queue-count" id="messageCount">0</span>
+            </div>
+            <div class="queue-messages" id="queueMessages"></div>
+        </div>
+
+        <!-- Statistics -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <span class="stat-value" id="totalProduced">0</span>
+                <span class="stat-label">Messages Produced</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-value" id="totalConsumed">0</span>
+                <span class="stat-label">Messages Consumed</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-value" id="producerRate">0</span>
+                <span class="stat-label">Producer Rate (msg/s)</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-value" id="consumerRate">0</span>
+                <span class="stat-label">Consumer Rate (msg/s)</span>
+            </div>
+        </div>
+
+        <!-- Chart -->
+        <div class="chart-container">
+            <div class="chart-title">Queue Depth Over Time</div>
+            <canvas id="queueChart"></canvas>
+        </div>
+
+        <!-- Terminal Logs -->
+        <div class="terminal" id="terminal"></div>
+    </div>
+</div>
+
+<div class="section">
+    <h2>🎥 Video Walkthrough</h2>
+    <p style="text-align: center; margin-bottom: 30px;">
+        Watch a live demonstration of the RabbitMQ system in action, including producer/consumer interaction, 
+        crash simulation, and real-time monitoring through the RabbitMQ Management UI.
+    </p>
+    <div class="video-container">
+        <iframe 
+            width="100%" 
+            height="600" 
+            src="https://youtu.be/Ts0vYNNw_-8" 
+            title="RabbitMQ Demo Video" 
+            frameborder="0" 
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
+            allowfullscreen>
+        </iframe>
+    </div>
+</div>
+
+<div class="section">
+    <h2>Overview</h2>
+    <p>
+        This project demonstrates a fully functional RabbitMQ messaging pipeline featuring a direct exchange, 
+        durable queues, Python producers and consumers, crash simulation, and stress testing — all monitored 
+        live through the RabbitMQ Management UI.
+    </p>
+</div>
+
+<div class="section">
+    <h2>Architecture Diagram</h2>
+    <p style="text-align: center; margin-bottom: 20px; color: #999;">
+        Complete message flow from Producer through Exchange to Queues and Consumers
+    </p>
+    <div class="diagram-container">
+        <img src="Architecture_Diagram.svg" alt="RabbitMQ Architecture Diagram" />
+    </div>
+</div>
+
+<div class="section">
+    <h2>Key Components</h2>
+    <ul>
+        <li><strong>Producer:</strong> Publishes messages with routing keys</li>
+        <li><strong>logs_direct Exchange:</strong> Direct routing based on keys</li>
+        <li><strong>info_logs Queue:</strong> Receives info messages</li>
+        <li><strong>error_logs Queue:</strong> Receives error messages</li>
+        <li><strong>Consumers:</strong> Python scripts processing messages</li>
+        <li><strong>RabbitMQ UI:</strong> Real-time monitoring</li>
+    </ul>
+</div>
+
+<div class="section">
+    <h2>Skills Demonstrated</h2>
+    <ul>
+        <li>Message-driven architecture</li>
+        <li>RabbitMQ operations & monitoring</li>
+        <li>Python integration with Pika</li>
+        <li>Fault-tolerance engineering</li>
+        <li>Load testing & performance analysis</li>
+        <li>Debugging distributed systems</li>
+    </ul>
+</div>
+
+<footer>
+    Built by Karl Dunn — Systems Integration Engineer & DevOps Architect
+</footer>
+
+</div>
+
+<script>
+// RabbitMQ Simulation State
+let producerActive = false;
+let consumerActive = false;
+let messageQueue = [];
+let totalProduced = 0;
+let totalConsumed = 0;
+let producerInterval = null;
+let consumerInterval = null;
+let chartUpdateInterval = null;
+
+// Chart data
+let chartData = {
+    labels: [],
+    data: []
+};
+let maxDataPoints = 30;
+
+// Terminal logs
+const terminal = document.getElementById('terminal');
+let logCount = 0;
+
+// Initialize Chart
+const canvas = document.getElementById('queueChart');
+const ctx = canvas.getContext('2d');
+let chartWidth = canvas.width;
+let chartHeight = canvas.height;
+
+function addLog(message, type = 'info') {
+    logCount++;
+    const line = document.createElement('div');
+    line.className = `terminal-line ${type}`;
+    line.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+    terminal.appendChild(line);
+    terminal.scrollTop = terminal.scrollHeight;
+    
+    // Keep only last 50 logs
+    if (terminal.children.length > 50) {
+        terminal.removeChild(terminal.firstChild);
+    }
+}
+
+function updateStats() {
+    document.getElementById('messageCount').textContent = messageQueue.length;
+    document.getElementById('queueStatus').textContent = `${messageQueue.length} messages`;
+    document.getElementById('totalProduced').textContent = totalProduced;
+    document.getElementById('totalConsumed').textContent = totalConsumed;
+}
+
+function updateQueueVisualization() {
+    const queueMessages = document.getElementById('queueMessages');
+    queueMessages.innerHTML = '';
+    
+    // Show max 50 messages in visualization
+    const displayCount = Math.min(messageQueue.length, 50);
+    for (let i = 0; i < displayCount; i++) {
+        const msg = document.createElement('div');
+        msg.className = 'queue-message';
+        queueMessages.appendChild(msg);
+    }
+    
+    if (messageQueue.length > 50) {
+        const more = document.createElement('div');
+        more.style.color = '#999';
+        more.style.padding = '5px';
+        more.textContent = `+${messageQueue.length - 50} more...`;
+        queueMessages.appendChild(more);
+    }
+}
+
+function produceMessage() {
+    const message = {
+        id: totalProduced + 1,
+        timestamp: Date.now(),
+        type: Math.random() > 0.3 ? 'info' : 'error'
+    };
+    
+    messageQueue.push(message);
+    totalProduced++;
+    
+    addLog(`Sent ${message.type}: Event #${message.id}`, 'producer');
+    updateStats();
+    updateQueueVisualization();
+}
+
+function consumeMessage() {
+    if (messageQueue.length > 0) {
+        const message = messageQueue.shift();
+        totalConsumed++;
+        
+        addLog(`[info_logs] Received: Event #${message.id}`, 'consumer');
+        updateStats();
+        updateQueueVisualization();
+    }
+}
+
+function updateChart() {
+    const now = new Date().toLocaleTimeString();
+    
+    chartData.labels.push(now);
+    chartData.data.push(messageQueue.length);
+    
+    // Keep only recent data points
+    if (chartData.labels.length > maxDataPoints) {
+        chartData.labels.shift();
+        chartData.data.shift();
+    }
+    
+    drawChart();
+}
+
+function drawChart() {
+    // Set canvas size
+    canvas.width = canvas.offsetWidth;
+    canvas.height = 200;
+    chartWidth = canvas.width;
+    chartHeight = canvas.height;
+    
+    ctx.clearRect(0, 0, chartWidth, chartHeight);
+    
+    if (chartData.data.length === 0) return;
+    
+    // Find max value for scaling
+    const maxValue = Math.max(...chartData.data, 10);
+    const padding = 40;
+    const graphWidth = chartWidth - padding * 2;
+    const graphHeight = chartHeight - padding * 2;
+    
+    // Draw grid lines
+    ctx.strokeStyle = 'rgba(0, 234, 255, 0.1)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 5; i++) {
+        const y = padding + (graphHeight / 5) * i;
+        ctx.beginPath();
+        ctx.moveTo(padding, y);
+        ctx.lineTo(chartWidth - padding, y);
+        ctx.stroke();
+    }
+    
+    // Draw axes
+    ctx.strokeStyle = 'rgba(0, 234, 255, 0.3)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(padding, padding);
+    ctx.lineTo(padding, chartHeight - padding);
+    ctx.lineTo(chartWidth - padding, chartHeight - padding);
+    ctx.stroke();
+    
+    // Draw line
+    ctx.strokeStyle = '#00eaff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    
+    chartData.data.forEach((value, index) => {
+        const x = padding + (graphWidth / (chartData.data.length - 1 || 1)) * index;
+        const y = chartHeight - padding - (value / maxValue) * graphHeight;
+        
+        if (index === 0) {
+            ctx.moveTo(x, y);
+        } else {
+            ctx.lineTo(x, y);
+        }
+    });
+    
+    ctx.stroke();
+    
+    // Draw points
+    ctx.fillStyle = '#00eaff';
+    chartData.data.forEach((value, index) => {
+        const x = padding + (graphWidth / (chartData.data.length - 1 || 1)) * index;
+        const y = chartHeight - padding - (value / maxValue) * graphHeight;
+        
+        ctx.beginPath();
+        ctx.arc(x, y, 3, 0, Math.PI * 2);
+        ctx.fill();
+    });
+    
+    // Draw labels
+    ctx.fillStyle = '#999';
+    ctx.font = '12px Segoe UI';
+    ctx.textAlign = 'right';
+    
+    for (let i = 0; i <= 5; i++) {
+        const value = Math.round((maxValue / 5) * (5 - i));
+        const y = padding + (graphHeight / 5) * i;
+        ctx.fillText(value.toString(), padding - 10, y + 4);
+    }
+}
+
+// Event Listeners
+document.getElementById('toggleProducer').addEventListener('click', function() {
+    producerActive = !producerActive;
+    
+    if (producerActive) {
+        this.textContent = '⏸ Stop Producer';
+        this.classList.add('active');
+        document.getElementById('producerStatus').textContent = 'Active';
+        document.getElementById('producerStatus').className = 'component-status status-active';
+        addLog('Producer started', 'producer');
+        
+        // Produce messages at variable rate (2-5 per second)
+        producerInterval = setInterval(() => {
+            produceMessage();
+            document.getElementById('producerRate').textContent = '3-5';
+        }, 300);
+    } else {
+        this.textContent = '▶ Start Producer';
+        this.classList.remove('active');
+        document.getElementById('producerStatus').textContent = 'Inactive';
+        document.getElementById('producerStatus').className = 'component-status status-inactive';
+        addLog('Producer stopped', 'producer');
+        document.getElementById('producerRate').textContent = '0';
+        clearInterval(producerInterval);
+    }
+});
+
+document.getElementById('toggleConsumer').addEventListener('click', function() {
+    consumerActive = !consumerActive;
+    
+    if (consumerActive) {
+        this.textContent = '⏸ Stop Consumer';
+        this.classList.add('active');
+        document.getElementById('consumerStatus').textContent = 'Active';
+        document.getElementById('consumerStatus').className = 'component-status status-active';
+        addLog('Consumer started', 'consumer');
+        
+        // Consume messages at faster rate (5-10 per second)
+        consumerInterval = setInterval(() => {
+            consumeMessage();
+            document.getElementById('consumerRate').textContent = '8-10';
+        }, 150);
+    } else {
+        this.textContent = '▶ Start Consumer';
+        this.classList.remove('active');
+        document.getElementById('consumerStatus').textContent = 'Inactive';
+        document.getElementById('consumerStatus').className = 'component-status status-inactive';
+        addLog('Consumer stopped', 'consumer');
+        document.getElementById('consumerRate').textContent = '0';
+        clearInterval(consumerInterval);
+    }
+});
+
+document.getElementById('crashConsumer').addEventListener('click', function() {
+    if (consumerActive) {
+        consumerActive = false;
+        document.getElementById('toggleConsumer').textContent = '▶ Start Consumer';
+        document.getElementById('toggleConsumer').classList.remove('active');
+        document.getElementById('consumerStatus').textContent = 'CRASHED';
+        document.getElementById('consumerStatus').className = 'component-status status-error';
+        document.getElementById('consumerRate').textContent = '0';
+        clearInterval(consumerInterval);
+        
+        addLog('💥 Consumer crashed! Queue will backup...', 'error');
+        
+        // Flash the consumer component
+        const consumer = document.getElementById('consumer');
+        consumer.style.borderColor = '#ff0066';
+        consumer.style.boxShadow = '0 0 30px rgba(255, 0, 102, 0.6)';
+        setTimeout(() => {
+            consumer.style.borderColor = 'rgba(0, 234, 255, 0.3)';
+            consumer.style.boxShadow = 'none';
+        }, 500);
+    }
+});
+
+document.getElementById('reset').addEventListener('click', function() {
+    // Stop everything
+    producerActive = false;
+    consumerActive = false;
+    clearInterval(producerInterval);
+    clearInterval(consumerInterval);
+    
+    // Reset state
+    messageQueue = [];
+    totalProduced = 0;
+    totalConsumed = 0;
+    chartData.labels = [];
+    chartData.data = [];
+    
+    // Reset UI
+    document.getElementById('toggleProducer').textContent = '▶ Start Producer';
+    document.getElementById('toggleProducer').classList.remove('active');
+    document.getElementById('toggleConsumer').textContent = '▶ Start Consumer';
+    document.getElementById('toggleConsumer').classList.remove('active');
+    
+    document.getElementById('producerStatus').textContent = 'Inactive';
+    document.getElementById('producerStatus').className = 'component-status status-inactive';
+    document.getElementById('consumerStatus').textContent = 'Inactive';
+    document.getElementById('consumerStatus').className = 'component-status status-inactive';
+    
+    document.getElementById('producerRate').textContent = '0';
+    document.getElementById('consumerRate').textContent = '0';
+    
+    terminal.innerHTML = '';
+    updateStats();
+    updateQueueVisualization();
+    drawChart();
+    
+    addLog('System reset', 'info');
+});
+
+// Update chart every second
+chartUpdateInterval = setInterval(updateChart, 1000);
+
+// Initial chart draw
+drawChart();
+
+// Handle window resize
+window.addEventListener('resize', drawChart);
+
+// Initial log
+addLog('RabbitMQ simulation ready. Start the producer to begin.', 'info');
+</script>
+
+</body>
+</html>
